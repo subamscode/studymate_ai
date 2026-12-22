@@ -4,13 +4,13 @@ import chromadb
 import requests
 from django.conf import settings
 from pypdf import PdfReader
-from sentence_transformers import SentenceTransformer
 CHROMA_PATH = settings.BASE_DIR / "chroma_db"
 _embedding_model = None
 _chroma_client = None
 def get_embedding_model():
     global _embedding_model
     if _embedding_model is None:
+        from sentence_transformers import SentenceTransformer
         _embedding_model = SentenceTransformer(os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"))
     return _embedding_model
 def get_chroma_client():
