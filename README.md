@@ -162,11 +162,16 @@ new Blueprint Instance from this GitHub repository and approve the generated
 `studymate-ai` service. Render will install the requirements, collect static
 files, apply migrations at startup, and generate a Django secret key.
 
+The app uses Ollama Cloud for chat inference. Create an Ollama API key at
+[ollama.com/settings/keys](https://ollama.com/settings/keys), then add it as
+`OLLAMA_API_KEY` in the Render service's Environment settings. Never commit or
+share the key. The configured `gemma4:31b` cloud model is billed by token;
+review [Ollama pricing](https://ollama.com/pricing) and set usage limits before
+use. The local embedding model for uploaded documents still runs on Render.
+
 This starter configuration uses SQLite and the instance filesystem, which are
 ephemeral on Render's free service. Accounts, chats, uploaded files, and
-document indexes may be lost when the service restarts or redeploys. The app
-also uses a local Ollama URL by default; configure a reachable hosted Ollama
-endpoint and model before expecting AI responses in production.
+document indexes may be lost when the service restarts or redeploys.
 
 ## 🛣️ Future Enhancements
 

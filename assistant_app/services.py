@@ -1,5 +1,6 @@
 import os, re
 from pathlib import Path
+from urllib.parse import urlsplit
 import chromadb
 import requests
 from django.conf import settings
@@ -66,8 +67,17 @@ def retrieve_context(user_id, question):
     return [{"text":d, "source":m.get("source", "uploaded notes"), "distance":dist} for d,m,dist in zip(docs,metas,distances)]
 def ollama_chat(messages):
     base=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/"); model=os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+    api_key=os.getenv("OLLAMA_API_KEY")
+    headers={}
+    if api_key:
+        endpoint=urlsplit(base)
+        if endpoint.scheme != "https" or endpoint.hostname != "ollama.com":
+            raise RuntimeError("OLLAMA_API_KEY can only be used with the HTTPS Ollama Cloud API.")
+        headers["Authorization"]=f"Bearer {api_key}"
+    elif base == "https://ollama.com":
+        raise RuntimeError("Set OLLAMA_API_KEY in the deployment environment to use Ollama Cloud.")
     try:
-        response=requests.post(f"{base}/api/chat", json={"model":model, "messages":messages, "stream":False}, timeout=180)
+        response=requests.post(f"{base}/api/chat", json={"model":model, "messages":messages, "stream":False}, headers=headers, timeout=180)
         response.raise_for_status()
         answer=response.json().get("message", {}).get("content", "").strip()
         if not answer: raise RuntimeError("Ollama returned an empty answer.")
@@ -75,6 +85,7 @@ def ollama_chat(messages):
     except requests.exceptions.ConnectionError as exc: raise RuntimeError(f"Cannot connect to Ollama at {base}. Start Ollama and run: ollama pull {model}") from exc
     except requests.exceptions.Timeout as exc: raise RuntimeError("Ollama timed out. Try a smaller model or shorter question.") from exc
     except requests.exceptions.HTTPError as exc:
+        if response.status_code in {401, 403}: raise RuntimeError("Ollama Cloud authentication failed. Check the API key and account usage balance.") from exc
         detail=response.text[:300]
         if response.status_code == 404: raise RuntimeError(f"Model '{model}' was not found. Run: ollama pull {model}") from exc
         raise RuntimeError(f"Ollama error {response.status_code}: {detail}") from exc
